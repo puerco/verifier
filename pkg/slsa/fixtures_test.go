@@ -859,6 +859,43 @@ func TestGitHubBuildTypeControls(t *testing.T) {
 			params:  map[string]any{"expected_tag": "v1"},
 			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusFail},
 		},
+		// --- v1 SLSA build attester (watcher), tag push ---
+		{
+			name:    "attester, exact tag",
+			fixture: "attester-watcher-v1-tag.intoto.json",
+			params:  map[string]any{"expected_tag": "v0.1.0-rc.3"},
+			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusPass},
+		},
+		{
+			name:    "attester, exact tag as ref",
+			fixture: "attester-watcher-v1-tag.intoto.json",
+			params:  map[string]any{"expected_tag": "refs/tags/v0.1.0-rc.3"},
+			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusPass},
+		},
+		{
+			name:    "attester, other tag",
+			fixture: "attester-watcher-v1-tag.intoto.json",
+			params:  map[string]any{"expected_tag": "nonexistent-tag"},
+			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusFail},
+		},
+		{
+			name:    "attester, versioned tag",
+			fixture: "attester-watcher-v1-tag.intoto.json",
+			params:  map[string]any{"expected_versioned_tag": "v0.1"},
+			want:    map[string]slsa.Status{"github-source-versioned-tag": slsa.StatusPass},
+		},
+		{
+			name:    "attester, other versioned tag",
+			fixture: "attester-watcher-v1-tag.intoto.json",
+			params:  map[string]any{"expected_versioned_tag": "v1"},
+			want:    map[string]slsa.Status{"github-source-versioned-tag": slsa.StatusFail},
+		},
+		{
+			name:    "attester, tag build cannot meet a branch expectation",
+			fixture: "attester-watcher-v1-tag.intoto.json",
+			params:  map[string]any{"expected_branch": "main"},
+			want:    map[string]slsa.Status{"github-source-branch": slsa.StatusFail},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -892,6 +929,15 @@ func TestGitHubBuildTypeControlsRequireAnExpectation(t *testing.T) {
 		slsa.WithParam("expected_source", "unused"), slsa.WithParam("trusted_builders", []string{"unused"}))
 	require.ErrorIs(t, err, slsa.ErrBuildTypeParamsUnset)
 	for _, p := range []string{"expected_branch", "expected_tag", "expected_versioned_tag", "expected_workflow_inputs"} {
+		assert.Contains(t, err.Error(), p)
+	}
+
+	// The SLSA build attester (watcher) records only the ref, so it is
+	// guarded by the ref expectations.
+	_, err = v.Verify(context.Background(), loadFixture(t, "attester-watcher-v1-tag.intoto.json"),
+		slsa.WithParam("expected_source", "unused"), slsa.WithParam("trusted_builders", []string{"unused"}))
+	require.ErrorIs(t, err, slsa.ErrBuildTypeParamsUnset)
+	for _, p := range []string{"expected_branch", "expected_tag", "expected_versioned_tag"} {
 		assert.Contains(t, err.Error(), p)
 	}
 }
