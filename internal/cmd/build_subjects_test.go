@@ -179,3 +179,30 @@ func TestRunBuildSkipBuildTypeChecks(t *testing.T) {
 	require.NoError(t, runBuild(cmd, opts))
 	assert.True(t, strings.HasPrefix(out.String(), "PASS"))
 }
+
+// A misspelt --param must stop the run rather than be dropped: before,
+// the branch check it was meant to configure was skipped and the run
+// printed PASS (slsa-framework/verifier#24).
+func TestRunBuildRejectsUnknownParam(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	attestationPath, _ := buildFixtureFor(t, dir, []byte("release build"))
+
+	shared := &sharedOptions{}
+	shared.Raw = []string{
+		"expected_source:git+https://example.com/repo",
+		"trusted_builders:[https://example.com/builder]",
+		"expected_branchh:main",
+	}
+	opts := &buildOptions{shared: shared, AttestationPath: attestationPath}
+	require.NoError(t, opts.Validate())
+
+	var out bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&out)
+	err := runBuild(cmd, opts)
+	require.ErrorIs(t, err, ErrUnknownParams)
+	require.NotErrorIs(t, err, ErrVerifyFailed)
+	assert.Contains(t, err.Error(), `did you mean "expected_branch"?`)
+	assert.Empty(t, out.String(), "no verdict is printed for a refused invocation")
+}

@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/slsa-framework/verifier/pkg/slsa/controls"
 )
 
 func TestParseParamString(t *testing.T) {
@@ -115,4 +117,64 @@ func TestParamOptionsValidate(t *testing.T) {
 	require.NoError(t, po.Validate())
 	assert.Equal(t, "bar", po.Params["foo"])
 	assert.Equal(t, []string{"x", "y"}, po.Params["names"])
+}
+
+func TestCheckParamNames(t *testing.T) {
+	t.Parallel()
+
+	cat, err := controls.LoadEmbedded()
+	require.NoError(t, err)
+
+	t.Run("known names pass", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, checkParamNames(map[string]any{
+			"expected_source":  "git+https://example.com/repo",
+			"expected_branch":  "main",
+			"trusted_builders": []string{"https://example.com/builder"},
+			"enforced_since":   "2025-01-01T00:00:00Z",
+		}, cat))
+	})
+
+	t.Run("no params pass", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, checkParamNames(nil, cat))
+	})
+
+	t.Run("a typo is rejected with a suggestion", func(t *testing.T) {
+		t.Parallel()
+		err := checkParamNames(map[string]any{
+			"expected_source":  "git+https://example.com/repo",
+			"expected_branchh": "main",
+		}, cat)
+		require.ErrorIs(t, err, ErrUnknownParams)
+		assert.Contains(t, err.Error(), `"expected_branchh" (did you mean "expected_branch"?)`)
+		assert.Contains(t, err.Error(), "accepted params:")
+		assert.NotContains(t, err.Error(), `"expected_source"`)
+	})
+
+	t.Run("an unrelated name gets no suggestion", func(t *testing.T) {
+		t.Parallel()
+		err := checkParamNames(map[string]any{"colour": "blue", "zz": "x"}, cat)
+		require.ErrorIs(t, err, ErrUnknownParams)
+		assert.Contains(t, err.Error(), `"colour", "zz"; accepted params:`)
+		assert.NotContains(t, err.Error(), "did you mean")
+	})
+}
+
+func TestEditDistance(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		a, b string
+		want int
+	}{
+		{"", "", 0},
+		{"abc", "", 3},
+		{"expected_branch", "expected_branch", 0},
+		{"expected_branchh", "expected_branch", 1},
+		{"expected_brnach", "expected_branch", 2},
+		{"kitten", "sitting", 3},
+	} {
+		assert.Equal(t, tc.want, editDistance(tc.a, tc.b), "%q vs %q", tc.a, tc.b)
+	}
 }

@@ -7,10 +7,13 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/carabiner-dev/command"
 	"github.com/spf13/cobra"
+
+	"github.com/slsa-framework/verifier/pkg/slsa/controls"
 )
 
 var _ command.OptionsSet = &paramOptions{}
@@ -121,4 +124,71 @@ func parseList(s string) ([]string, error) {
 		return nil, fmt.Errorf("reading CSV list: %w", err)
 	}
 	return rec, nil
+}
+
+// ErrUnknownParams is returned when a --param name is not read by any
+// control in the catalog. Such a param would be silently ignored, and
+// a check the caller meant to configure would be skipped instead of run.
+var ErrUnknownParams = errors.New("unknown param")
+
+// checkParamNames returns ErrUnknownParams when params holds a name that
+// no control in the catalog consumes. The error names each unknown param,
+// suggests the closest known name when one is a likely typo, and lists
+// the names the catalog accepts.
+func checkParamNames(params map[string]any, cat *controls.Catalog) error {
+	known := cat.ParamNames()
+	var unknown []string
+	for name := range params {
+		if !slices.Contains(known, name) {
+			unknown = append(unknown, name)
+		}
+	}
+	if len(unknown) == 0 {
+		return nil
+	}
+	slices.Sort(unknown)
+
+	parts := make([]string, 0, len(unknown))
+	for _, name := range unknown {
+		part := fmt.Sprintf("%q", name)
+		if guess := closestName(name, known); guess != "" {
+			part += fmt.Sprintf(" (did you mean %q?)", guess)
+		}
+		parts = append(parts, part)
+	}
+	return fmt.Errorf("%w: %s; accepted params: %s",
+		ErrUnknownParams, strings.Join(parts, ", "), strings.Join(known, ", "))
+}
+
+// closestName returns the candidate nearest to name by edit distance,
+// or "" when none is close enough to be a plausible typo.
+func closestName(name string, candidates []string) string {
+	best, bestDist := "", 3 // suggest only within two edits
+	for _, c := range candidates {
+		if d := editDistance(name, c); d < bestDist {
+			best, bestDist = c, d
+		}
+	}
+	return best
+}
+
+// editDistance is the Levenshtein distance between a and b.
+func editDistance(a, b string) int {
+	prev := make([]int, len(b)+1)
+	cur := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		cur[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev, cur = cur, prev
+	}
+	return prev[len(b)]
 }
