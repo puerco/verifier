@@ -20,8 +20,12 @@ checks:
       && (!('enforced_since' in params) || c.since <= timestamp(string(params.enforced_since))))
       || (!predicate.controls.exists(c, c.name.startsWith("SLSA_SOURCE_"))
       && (predicate.repoUri.startsWith("https://github.com/") || predicate.repoUri.startsWith("git+https://github.com/")))
+    refiningParameters:
+      - enforced_since
   - predicateType: https://github.com/slsa-framework/source-tool/source-provenance/v1
     expression: >-
       predicate.controls.exists(c, c.name == "SLSA_SOURCE_SCS_DIFF_DISPLAY"
       && has(c.since) && c.since <= predicate.createdOn
       && (!('enforced_since' in params) || c.since <= timestamp(string(params.enforced_since))))
+    refiningParameters:
+      - enforced_since

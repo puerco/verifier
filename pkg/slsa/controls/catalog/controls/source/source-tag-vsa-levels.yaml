@@ -26,11 +26,15 @@ checks:
       predicate.vsaSummaries.exists(s,
       (!('expected_branch' in params) || string(params.expected_branch) in s.sourceRefs)
       && s.verifiedLevels.exists(l, l in ["SLSA_SOURCE_LEVEL_1", "SLSA_SOURCE_LEVEL_2", "SLSA_SOURCE_LEVEL_3", "SLSA_SOURCE_LEVEL_4"]))
+    refiningParameters:
+      - expected_branch
   - predicateType: https://github.com/slsa-framework/source-tool/tag-provenance/v1
     expression: >-
       predicate.vsaSummaries.exists(s,
       (!('expected_branch' in params) || string(params.expected_branch) in s.sourceRefs)
       && s.verifiedLevels.exists(l, l in ["SLSA_SOURCE_LEVEL_1", "SLSA_SOURCE_LEVEL_2", "SLSA_SOURCE_LEVEL_3", "SLSA_SOURCE_LEVEL_4"]))
+    refiningParameters:
+      - expected_branch
 ---
 track: source
 id: source-tag-vsa-level-2
@@ -45,11 +49,15 @@ checks:
       predicate.vsaSummaries.exists(s,
       (!('expected_branch' in params) || string(params.expected_branch) in s.sourceRefs)
       && s.verifiedLevels.exists(l, l in ["SLSA_SOURCE_LEVEL_2", "SLSA_SOURCE_LEVEL_3", "SLSA_SOURCE_LEVEL_4"]))
+    refiningParameters:
+      - expected_branch
   - predicateType: https://github.com/slsa-framework/source-tool/tag-provenance/v1
     expression: >-
       predicate.vsaSummaries.exists(s,
       (!('expected_branch' in params) || string(params.expected_branch) in s.sourceRefs)
       && s.verifiedLevels.exists(l, l in ["SLSA_SOURCE_LEVEL_2", "SLSA_SOURCE_LEVEL_3", "SLSA_SOURCE_LEVEL_4"]))
+    refiningParameters:
+      - expected_branch
 ---
 track: source
 id: source-tag-vsa-level-3
@@ -64,11 +72,15 @@ checks:
       predicate.vsaSummaries.exists(s,
       (!('expected_branch' in params) || string(params.expected_branch) in s.sourceRefs)
       && s.verifiedLevels.exists(l, l in ["SLSA_SOURCE_LEVEL_3", "SLSA_SOURCE_LEVEL_4"]))
+    refiningParameters:
+      - expected_branch
   - predicateType: https://github.com/slsa-framework/source-tool/tag-provenance/v1
     expression: >-
       predicate.vsaSummaries.exists(s,
       (!('expected_branch' in params) || string(params.expected_branch) in s.sourceRefs)
       && s.verifiedLevels.exists(l, l in ["SLSA_SOURCE_LEVEL_3", "SLSA_SOURCE_LEVEL_4"]))
+    refiningParameters:
+      - expected_branch
 ---
 track: source
 id: source-tag-vsa-level-4
@@ -83,8 +95,12 @@ checks:
       predicate.vsaSummaries.exists(s,
       (!('expected_branch' in params) || string(params.expected_branch) in s.sourceRefs)
       && s.verifiedLevels.exists(l, l in ["SLSA_SOURCE_LEVEL_4"]))
+    refiningParameters:
+      - expected_branch
   - predicateType: https://github.com/slsa-framework/source-tool/tag-provenance/v1
     expression: >-
       predicate.vsaSummaries.exists(s,
       (!('expected_branch' in params) || string(params.expected_branch) in s.sourceRefs)
       && s.verifiedLevels.exists(l, l in ["SLSA_SOURCE_LEVEL_4"]))
+    refiningParameters:
+      - expected_branch
