@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	sapi "github.com/policylabs/signer/api/v1"
 	"github.com/policylabs/signer/key"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
@@ -130,6 +131,10 @@ func TestRunVSASignatureOutcomes(t *testing.T) {
 	}
 }
 
+// testKeyFingerprint is a key id in the form the signer library gives a
+// key: the SHA-256 of its standard encoding. It names no real key.
+const testKeyFingerprint = "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+
 func TestParseVerifierBindings(t *testing.T) {
 	t.Parallel()
 
@@ -137,7 +142,7 @@ func TestParseVerifierBindings(t *testing.T) {
 		t.Parallel()
 		bindings, err := parseVerifierBindings([]string{
 			"https://a.example.com",
-			"https://b.example.com=key::rsa::1234abcdef",
+			"https://b.example.com=key::rsa::" + testKeyFingerprint,
 			// The signer spec grammar carries its own "=": only the first one splits.
 			"https://b.example.com=sigstore(issuerMatch=exact,identityMatch=regex)::https://accounts.google.com::.*@example\\.com",
 			"https://c.example.com=spiffe://example.org/workload",
@@ -150,7 +155,7 @@ func TestParseVerifierBindings(t *testing.T) {
 
 		assert.Equal(t, "https://b.example.com", bindings[1].ID)
 		require.Len(t, bindings[1].Signers, 2, "repeated ids merge their signers")
-		assert.Equal(t, "1234abcdef", bindings[1].Signers[0].GetKey().GetId())
+		assert.Equal(t, testKeyFingerprint, bindings[1].Signers[0].GetKey().GetId())
 		// Annotated slots land in the matchers, not the legacy fields.
 		sigstore := bindings[1].Signers[1].GetSigstore()
 		assert.Equal(t, "https://accounts.google.com", sigstore.GetIssuerMatch().GetExact())
@@ -163,7 +168,7 @@ func TestParseVerifierBindings(t *testing.T) {
 
 	t.Run("errors", func(t *testing.T) {
 		t.Parallel()
-		_, err := parseVerifierBindings([]string{"=key::rsa::1234"})
+		_, err := parseVerifierBindings([]string{"=key::rsa::" + testKeyFingerprint})
 		require.ErrorContains(t, err, "empty verifier id")
 		_, err = parseVerifierBindings([]string{"https://a.example.com=not-a-spec"})
 		require.ErrorContains(t, err, "parsing signer spec")
@@ -186,7 +191,7 @@ func TestVSAOptionsValidateBinding(t *testing.T) {
 	t.Run("one bound, one unbound: the unbound one is named", func(t *testing.T) {
 		t.Parallel()
 		_, err := newVSAOptions(t, fixture, func(o *vsaOptions) {
-			o.VerifierSpecs = []string{"https://a.example.com=key::rsa::1", "https://b.example.com"}
+			o.VerifierSpecs = []string{"https://a.example.com=key::rsa::" + testKeyFingerprint, "https://b.example.com"}
 		})
 		require.ErrorContains(t, err, `"https://b.example.com"`)
 		require.NotContains(t, err.Error(), `"https://a.example.com"`)
@@ -195,7 +200,7 @@ func TestVSAOptionsValidateBinding(t *testing.T) {
 	t.Run("bound verifier implies signatures", func(t *testing.T) {
 		t.Parallel()
 		opts, err := newVSAOptions(t, fixture, func(o *vsaOptions) {
-			o.VerifierSpecs = []string{"https://a.example.com=key::rsa::1"}
+			o.VerifierSpecs = []string{"https://a.example.com=key::rsa::" + testKeyFingerprint}
 		})
 		require.NoError(t, err)
 		assert.True(t, opts.shared.RequireSignatures)
@@ -205,7 +210,7 @@ func TestVSAOptionsValidateBinding(t *testing.T) {
 		t.Parallel()
 		opts, err := newVSAOptions(t, fixture, func(o *vsaOptions) {
 			o.VerifierSpecs = []string{"https://a.example.com", "https://b.example.com"}
-			o.SignerSpecs = []string{"key::rsa::1"}
+			o.SignerSpecs = []string{"key::rsa::" + testKeyFingerprint}
 		})
 		require.NoError(t, err)
 		assert.True(t, opts.shared.RequireSignatures)
@@ -244,10 +249,12 @@ func newSigningKey(t *testing.T, dir, name string) signingKey {
 	pemPath := filepath.Join(dir, name+".pem")
 	require.NoError(t, os.WriteFile(pemPath, pemData, 0o600))
 
-	// Name the key the way the verifier records it: key::<scheme>::<id>.
+	// Name the key the way the verifier records it: the principal of the
+	// identity the signer library derives from the public key.
 	pub, err := key.NewParser().ParsePublicKey(pemData)
 	require.NoError(t, err)
-	return signingKey{priv: priv, pemPath: pemPath, spec: fmt.Sprintf("key::%s::%s", pub.Scheme, pub.ID())}
+	id := &sapi.Identity{Key: sapi.IdentityKeyFromPublic(pub)}
+	return signingKey{priv: priv, pemPath: pemPath, spec: id.Principal()}
 }
 
 // signVSA writes a DSSE envelope wrapping a PASSED SLSA_BUILD_LEVEL_4 VSA
