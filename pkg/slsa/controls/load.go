@@ -44,6 +44,9 @@ func Parse(data []byte) ([]*Control, error) {
 		if vErr := validateTrack(c); vErr != nil {
 			return nil, fmt.Errorf("invalid control: %w", vErr)
 		}
+		if vErr := validateParams(c); vErr != nil {
+			return nil, fmt.Errorf("invalid control: %w", vErr)
+		}
 	}
 	return ctrls, nil
 }

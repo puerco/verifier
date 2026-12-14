@@ -194,6 +194,9 @@ func loadDefinitions(fsys fs.FS, root string) (map[Track]map[string]*Control, er
 			if vErr := validateTrack(ctrl); vErr != nil {
 				return fmt.Errorf("invalid control in %s: %w", p, vErr)
 			}
+			if vErr := validateParams(ctrl); vErr != nil {
+				return fmt.Errorf("invalid control in %s: %w", p, vErr)
+			}
 			if ctrl.SLSALevel != 0 {
 				return fmt.Errorf(
 					"invalid control in %s: %q sets slsaLevel — definitions carry no level, levels are assigned by the manifests under %s",
