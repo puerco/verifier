@@ -186,12 +186,12 @@ slsa-verifier build --param expected_source:github.com/example/repo \
 slsa-verifier build --key ci.pem \
     --param expected_source:github.com/example/repo \
     --param trusted_builders:[https://ci.example.com/builder] \
-    --signer key::ecdsa-sha2-nistp256::<key id> \
+    --signer key::ecdsa-sha2-nistp256::sha256:<fingerprint> \
     --skip-buildtype-checks provenance.dsse.json
 slsa-verifier build --key ci.pem \
     --param expected_source:github.com/example/repo \
     --param trusted_builders:[https://ci.example.com/builder] \
-    --builder https://ci.example.com/builder=key::ecdsa-sha2-nistp256::<key id> \
+    --builder https://ci.example.com/builder=key::ecdsa-sha2-nistp256::sha256:<fingerprint> \
     --skip-buildtype-checks provenance.dsse.json
 
 # An organization registry checked into the repository.

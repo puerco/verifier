@@ -236,8 +236,8 @@ fails. Without any, the VSA is verified on its content alone.`,
 
   # Two verifiers, each bound to its own signing key (DSSE envelopes need --key)
   %[1]s vsa --level SLSA_BUILD_LEVEL_3 \
-    --verifier 'https://a.example.com=key::ecdsa-sha2-nistp256::7c1a0f2b9e3d4c55' --key a.pem \
-    --verifier 'https://b.example.com=key::ecdsa-sha2-nistp256::2f9e8d7c6b5a4433' --key b.pem \
+    --verifier 'https://a.example.com=key::ecdsa-sha2-nistp256::sha256:7c1a0f2b9e3d4c55a1b2c3d4e5f60718293a4b5c6d7e8f900112233445566778' --key a.pem \
+    --verifier 'https://b.example.com=key::ecdsa-sha2-nistp256::sha256:2f9e8d7c6b5a44339a8b7c6d5e4f30211203f4e5d6c7b8a99887766554433221' --key b.pem \
     vsa.dsse.json
 
   # A wildcard --signer may sign for any accepted verifier
