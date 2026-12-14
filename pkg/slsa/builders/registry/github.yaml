@@ -65,8 +65,8 @@ builders:
       that workflow really ran. Whether to trust it is the caller's
       decision.
     issuer: https://token.actions.githubusercontent.com
-    # Tighten to semver-tag once slsa-framework/actions tags releases and
-    # callers pin the workflow.
+    # slsa-framework/actions releases include this workflow since v0.2.0.
+    # Tighten to semver-tag once callers pin the workflow to a release.
     ref: any
     observer: true
     sourceRepositoryBound: true

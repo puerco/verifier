@@ -104,8 +104,11 @@ The attester entry is the [SLSA build attester](https://github.com/slsa-framewor
 reusable workflow, an observer: it watches the calling workflow's run and
 attests the artifacts it produced, and the binding proves `builder.id`
 through the certificate's build config extension, which records the
-calling workflow. Its ref policy is `any` until slsa-framework/actions
-tags releases.
+calling workflow. Its ref policy is `any` for now. Tagged releases of
+slsa-framework/actions have included this workflow since v0.2.0, but
+callers that run it from a branch such as `main` would fail a tag-only
+policy, so the policy tightens to release tags once callers pin the
+workflow to one.
 
 The last entry covers any GitHub Actions workflow signing its own
 provenance, as GitHub's artifact attestations and build-your-own-builder
