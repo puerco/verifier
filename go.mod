@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	cel.dev/cel-go v0.33.4
-	github.com/carabiner-dev/command v0.3.4
+	github.com/carabiner-dev/command v0.3.5
 	github.com/carabiner-dev/hasher v0.3.0
 	github.com/fatih/color v1.19.0
 	github.com/in-toto/attestation v1.2.0

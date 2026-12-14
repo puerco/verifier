@@ -89,8 +89,8 @@ github.com/blang/semver/v4 v4.0.0 h1:1PFHFE6yCCTv8C1TeyNNarDzntLi7wMI5i/pzqYIsAM
 github.com/blang/semver/v4 v4.0.0/go.mod h1:IbckMUScFkM3pff0VJDNKRiT6TG/YpiHIM2yvyW5YoQ=
 github.com/bradleyjkemp/cupaloy/v2 v2.8.0 h1:any4BmKE+jGIaMpnU8YgH/I2LPiLBufr6oMMlVBbn9M=
 github.com/bradleyjkemp/cupaloy/v2 v2.8.0/go.mod h1:bm7JXdkRd4BHJk9HpwqAI8BoAY1lps46Enkdqw6aRX0=
-github.com/carabiner-dev/command v0.3.4 h1:32MHCUmtz28WqhSUAivpY95bNxTsua5zuSko/2ifeeo=
-github.com/carabiner-dev/command v0.3.4/go.mod h1:k946eY40zPkWUQww1FXphDIcqtMa9ZqQLlhBAHJvOos=
+github.com/carabiner-dev/command v0.3.5 h1:NyIqdLdvqXsVf635F+PAX3puNjbJvimO69KUZovMBuY=
+github.com/carabiner-dev/command v0.3.5/go.mod h1:TYbRYWplH9kuo+NPBVSvH51/6tgVSEVquQfYzqm75lE=
 github.com/carabiner-dev/hasher v0.3.0 h1:tR/8c+Mr0J3Gh6np3KpxtEbcBXFaAxpcgOyG+UgaQWE=
 github.com/carabiner-dev/hasher v0.3.0/go.mod h1:f7N/bcrw6deb8XbA1WG/ghOpHPHXp7ewDt2B61wLUrQ=
 github.com/carabiner-dev/jsonl v0.2.2 h1:6uj/T0tZJYb2pdrS91JXDyMq0zj2QU8f5s/Rxblu0vs=
