@@ -238,9 +238,10 @@ func buildPredicateTracks(ctrls []*Control) map[string][]Track {
 	out := map[string][]Track{}
 	for _, ctrl := range ctrls {
 		track := Track(ctrl.Track)
-		for _, ck := range ctrl.Checks {
-			if !slices.Contains(out[ck.PredicateType], track) {
-				out[ck.PredicateType] = append(out[ck.PredicateType], track)
+		for i := range ctrl.Checks {
+			predicateType := ctrl.Checks[i].PredicateType
+			if !slices.Contains(out[predicateType], track) {
+				out[predicateType] = append(out[predicateType], track)
 			}
 		}
 	}
@@ -290,10 +291,11 @@ func validateTrack(c *Control) error {
 		return fmt.Errorf("control %q: track must be %q or %q (got %q)",
 			c.ID, TrackBuild, TrackSource, c.Track)
 	}
-	for i, ck := range c.Checks {
-		if !eval.IsKnownPredicateType(ck.PredicateType) {
+	for i := range c.Checks {
+		predicateType := c.Checks[i].PredicateType
+		if !eval.IsKnownPredicateType(predicateType) {
 			return fmt.Errorf("control %q check #%d: predicateType %q is not a registered SLSA predicate",
-				c.ID, i, ck.PredicateType)
+				c.ID, i, predicateType)
 		}
 	}
 	return nil

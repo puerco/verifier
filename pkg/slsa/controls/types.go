@@ -43,6 +43,11 @@ type Control struct {
 // expression needs to run but that the caller may legitimately omit:
 // when one is missing the check is skipped instead of erroring, so the
 // control drops out of the roster without failing verification.
+// RefiningParameters lists params that narrow a check which stands
+// without them: the expression asks whether the param is there
+// ('name' in params) and applies one more condition when it is, so the
+// check runs either way and a missing param neither errors nor skips
+// it. A param belongs in one list only.
 //
 // BuildTypes, when set, narrows the check further to only fire when the
 // statement's build provenance buildType is one of the listed URIs
@@ -55,6 +60,7 @@ type Check struct {
 	Expression         string   `yaml:"expression"`
 	Parameters         []string `yaml:"parameters,omitempty"`
 	OptionalParameters []string `yaml:"optionalParameters,omitempty"`
+	RefiningParameters []string `yaml:"refiningParameters,omitempty"`
 	BuildTypes         []string `yaml:"buildTypes,omitempty"`
 }
 
@@ -91,6 +97,29 @@ func (c *Check) Validate() error {
 	}
 	if c.Expression == "" {
 		errs = append(errs, errors.New("expression is required"))
+	}
+	// Each list handles a missing param its own way, so a param named
+	// in two of them has no defined behaviour.
+	seen := map[string]string{}
+	for _, list := range []struct {
+		field string
+		names []string
+	}{
+		{"parameters", c.Parameters},
+		{"optionalParameters", c.OptionalParameters},
+		{"refiningParameters", c.RefiningParameters},
+	} {
+		for _, name := range list.names {
+			if prev, ok := seen[name]; ok {
+				if prev == list.field {
+					errs = append(errs, fmt.Errorf("param %q is listed twice in %s", name, list.field))
+				} else {
+					errs = append(errs, fmt.Errorf("param %q is listed in both %s and %s", name, prev, list.field))
+				}
+				continue
+			}
+			seen[name] = list.field
+		}
 	}
 	return errors.Join(errs...)
 }

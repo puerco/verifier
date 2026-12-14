@@ -325,3 +325,112 @@ func TestManifestLevelsMatchSpec(t *testing.T) {
 	}
 	assert.Equal(t, want, got)
 }
+
+func TestParseYAMLParameterLists(t *testing.T) {
+	t.Parallel()
+
+	out, err := parseYAML([]byte(`id: a
+title: A
+track: source
+checks:
+  - predicateType: https://slsa.dev/provenance/v1
+    expression: "params.must == params.may && (!('extra' in params) || params.extra == 1)"
+    parameters:
+      - must
+    optionalParameters:
+      - may
+    refiningParameters:
+      - extra
+`))
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	require.Len(t, out[0].Checks, 1)
+	ck := out[0].Checks[0]
+	assert.Equal(t, []string{"must"}, ck.Parameters)
+	assert.Equal(t, []string{"may"}, ck.OptionalParameters)
+	assert.Equal(t, []string{"extra"}, ck.RefiningParameters)
+	require.NoError(t, out[0].Validate())
+}
+
+func TestCheckValidateParameterLists(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name    string
+		check   Check
+		wantErr string
+	}{
+		{
+			name:  "each param in one list",
+			check: Check{Parameters: []string{"a"}, OptionalParameters: []string{"b"}, RefiningParameters: []string{"c"}},
+		},
+		{
+			name:    "required and optional",
+			check:   Check{Parameters: []string{"a"}, OptionalParameters: []string{"a"}},
+			wantErr: `param "a" is listed in both parameters and optionalParameters`,
+		},
+		{
+			name:    "optional and refining",
+			check:   Check{OptionalParameters: []string{"a"}, RefiningParameters: []string{"a"}},
+			wantErr: `param "a" is listed in both optionalParameters and refiningParameters`,
+		},
+		{
+			name:    "required and refining",
+			check:   Check{Parameters: []string{"a"}, RefiningParameters: []string{"b", "a"}},
+			wantErr: `param "a" is listed in both parameters and refiningParameters`,
+		},
+		{
+			name:    "twice in one list",
+			check:   Check{RefiningParameters: []string{"a", "a"}},
+			wantErr: `param "a" is listed twice in refiningParameters`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tc.check.PredicateType = "t"
+			tc.check.Expression = "true"
+			err := tc.check.Validate()
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tc.wantErr)
+		})
+	}
+}
+
+// The source controls take an enforcement date and the tag level
+// controls an expected branch as refinements: they run without them, so
+// neither may be declared optional, which would skip the control.
+func TestEmbeddedRefiningParameters(t *testing.T) {
+	t.Parallel()
+
+	cat, err := LoadEmbedded()
+	require.NoError(t, err)
+
+	want := map[string][]string{
+		"source-control-scs-repo-id": {"enforced_since"},
+		"source-tag-hygiene":         {"enforced_since"},
+		"source-tag-vsa-level-1":     {"expected_branch"},
+		"source-tag-vsa-level-4":     {"expected_branch"},
+	}
+	found := map[string]bool{}
+	for _, ctrl := range cat.Get(SourceCore) {
+		names, ok := want[ctrl.ID]
+		if !ok {
+			continue
+		}
+		found[ctrl.ID] = true
+		for i := range ctrl.Checks {
+			ck := &ctrl.Checks[i]
+			assert.Equal(t, names, ck.RefiningParameters, "%s check #%d", ctrl.ID, i)
+			for _, name := range names {
+				assert.NotContains(t, ck.OptionalParameters, name, "%s check #%d", ctrl.ID, i)
+				assert.NotContains(t, ck.Parameters, name, "%s check #%d", ctrl.ID, i)
+			}
+		}
+	}
+	for id := range want {
+		assert.True(t, found[id], "control %s is in the source core catalog", id)
+	}
+}
