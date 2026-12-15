@@ -206,3 +206,88 @@ func TestRunBuildRejectsUnknownParam(t *testing.T) {
 	assert.Contains(t, err.Error(), `did you mean "expected_branch"?`)
 	assert.Empty(t, out.String(), "no verdict is printed for a refused invocation")
 }
+
+// A param declared only by a control loaded with --controls is a real
+// param of that run. The same name with no such control is refused.
+func TestRunBuildAcceptsUserControlParam(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	attestationPath, _ := buildFixtureFor(t, dir, []byte("release build"))
+	controlsPath := filepath.Join(dir, "controls.yaml")
+	require.NoError(t, os.WriteFile(controlsPath, []byte(`
+id: team-label
+title: Caller named the team
+track: build
+checks:
+  - predicateType: https://slsa.dev/provenance/v1
+    expression: params.team == "security"
+    parameters:
+      - team
+`), 0o600))
+
+	run := func(t *testing.T, path string) (string, error) {
+		t.Helper()
+		shared := &sharedOptions{}
+		shared.Raw = []string{
+			"expected_source:git+https://example.com/repo",
+			"trusted_builders:[https://example.com/builder]",
+			"team:security",
+		}
+		opts := &buildOptions{shared: shared, AttestationPath: attestationPath}
+		opts.Path = path
+		require.NoError(t, opts.Validate())
+
+		var out bytes.Buffer
+		cmd := &cobra.Command{}
+		cmd.SetOut(&out)
+		err := runBuild(cmd, opts)
+		return out.String(), err
+	}
+
+	out, err := run(t, controlsPath)
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(out, "PASS"))
+
+	out, err = run(t, "")
+	require.ErrorIs(t, err, ErrUnknownParams)
+	require.NotErrorIs(t, err, ErrVerifyFailed)
+	assert.Contains(t, err.Error(), `"team"`)
+	assert.Empty(t, out, "no verdict is printed for a refused invocation")
+}
+
+// A user control on the source track does not make its param valid for
+// build: the control is not part of this run.
+func TestRunBuildRejectsOtherTrackUserControlParam(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	attestationPath, _ := buildFixtureFor(t, dir, []byte("release build"))
+	controlsPath := filepath.Join(dir, "controls.yaml")
+	require.NoError(t, os.WriteFile(controlsPath, []byte(`
+id: note
+title: A note the caller sets
+track: source
+checks:
+  - predicateType: https://github.com/slsa-framework/source-tool/source-provenance/v1
+    expression: params.note == "hello"
+    parameters:
+      - note
+`), 0o600))
+
+	shared := &sharedOptions{}
+	shared.Raw = []string{
+		"expected_source:git+https://example.com/repo",
+		"trusted_builders:[https://example.com/builder]",
+		"note:hello",
+	}
+	opts := &buildOptions{shared: shared, AttestationPath: attestationPath}
+	opts.Path = controlsPath
+	require.NoError(t, opts.Validate())
+
+	var out bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&out)
+	err := runBuild(cmd, opts)
+	require.ErrorIs(t, err, ErrUnknownParams)
+	assert.Contains(t, err.Error(), `"note"`)
+	assert.Empty(t, out.String())
+}

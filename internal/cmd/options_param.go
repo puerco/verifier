@@ -126,17 +126,21 @@ func parseList(s string) ([]string, error) {
 	return rec, nil
 }
 
-// ErrUnknownParams is returned when a --param name is not read by any
-// control in the catalog. Such a param would be silently ignored, and
-// a check the caller meant to configure would be skipped instead of run.
+// ErrUnknownParams is returned when a --param name is not declared by
+// any control of the track being run. Such a param would be silently
+// ignored, and a check the caller meant to configure would be skipped
+// instead of run.
 var ErrUnknownParams = errors.New("unknown param")
 
 // checkParamNames returns ErrUnknownParams when params holds a name that
-// no control in the catalog consumes. The error names each unknown param,
-// suggests the closest known name when one is a likely typo, and lists
-// the names the catalog accepts.
-func checkParamNames(params map[string]any, cat *controls.Catalog) error {
-	known := cat.ParamNames()
+// no control of track consumes. cat is the embedded catalog; user is the
+// controls loaded with --controls, which are not part of cat. Only
+// controls of track count, so a build run does not accept a source
+// control's params. The error names each unknown param, suggests the
+// closest known name when one is a likely typo, and lists the names the
+// track accepts.
+func checkParamNames(params map[string]any, track controls.Track, cat *controls.Catalog, user []*controls.Control) error {
+	known := knownParamNames(track, cat, user)
 	var unknown []string
 	for name := range params {
 		if !slices.Contains(known, name) {
@@ -191,4 +195,25 @@ func editDistance(a, b string) int {
 		prev, cur = cur, prev
 	}
 	return prev[len(b)]
+}
+
+// knownParamNames returns the param names controls of track declare,
+// from the catalog and from user controls loaded with --controls.
+func knownParamNames(track controls.Track, cat *controls.Catalog, user []*controls.Control) []string {
+	seen := map[string]struct{}{}
+	for _, name := range cat.ParamNames(track) {
+		seen[name] = struct{}{}
+	}
+	for _, name := range controls.ParamNamesOf(track, user) {
+		seen[name] = struct{}{}
+	}
+	if len(seen) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(seen))
+	for name := range seen {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
 }

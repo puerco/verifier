@@ -3,40 +3,36 @@
 
 package controls
 
-import (
-	"regexp"
-	"slices"
-)
-
-// paramRefPattern matches the ways a CEL expression reads a param:
-// params.name, params["name"] / params['name'] and 'name' in params.
-var paramRefPattern = regexp.MustCompile(
-	`params\.([A-Za-z_][A-Za-z0-9_]*)` +
-		`|params\[\s*["']([A-Za-z_][A-Za-z0-9_]*)["']\s*\]` +
-		`|["']([A-Za-z_][A-Za-z0-9_]*)["']\s+in\s+params\b`,
-)
+import "slices"
 
 // ParamNames returns, sorted and without duplicates, every param name
-// a control in the catalog can consume: the names its checks declare in
-// parameters and optionalParameters, plus any name an expression reads
-// without declaring it (for example an optional filter guarded by
-// "'name' in params").
-func (c *Catalog) ParamNames() []string {
+// controls of track declare. A control is included only when its track
+// is the one asked for. Names come from the declarations only
+// (parameters, optionalParameters and refiningParameters). Load time
+// checks that an expression reads exactly the params it declares, so
+// the declarations are the full list.
+func (c *Catalog) ParamNames(track Track) []string {
 	if c == nil {
 		return nil
 	}
+	return ParamNamesOf(track, flatten(c.Controls))
+}
+
+// ParamNamesOf returns, sorted and without duplicates, the param names
+// declared by controls on track. Nil controls are skipped. User controls
+// loaded with --controls are not part of a Catalog; pass them here.
+func ParamNamesOf(track Track, ctrls []*Control) []string {
 	seen := map[string]struct{}{}
-	for _, ctrls := range c.Controls {
-		for _, ctrl := range ctrls {
-			if ctrl == nil {
-				continue
-			}
-			for i := range ctrl.Checks {
-				for _, name := range ctrl.Checks[i].ParamNames() {
-					seen[name] = struct{}{}
-				}
-			}
+	for _, ctrl := range ctrls {
+		if ctrl == nil || Track(ctrl.Track) != track {
+			continue
 		}
+		for _, name := range ctrl.ParamNames() {
+			seen[name] = struct{}{}
+		}
+	}
+	if len(seen) == 0 {
+		return nil
 	}
 	names := make([]string, 0, len(seen))
 	for name := range seen {
@@ -46,18 +42,28 @@ func (c *Catalog) ParamNames() []string {
 	return names
 }
 
-// ParamNames returns the param names the check declares or reads in its
-// expression, in no particular order and possibly with duplicates.
+// ParamNames returns the param names the control's checks declare, in
+// no particular order and possibly with duplicates.
+func (c *Control) ParamNames() []string {
+	if c == nil {
+		return nil
+	}
+	var names []string
+	for i := range c.Checks {
+		names = append(names, c.Checks[i].ParamNames()...)
+	}
+	return names
+}
+
+// ParamNames returns the param names the check declares, in declaration
+// order and possibly with duplicates.
 func (c *Check) ParamNames() []string {
-	names := make([]string, 0, len(c.Parameters)+len(c.OptionalParameters))
+	if c == nil {
+		return nil
+	}
+	names := make([]string, 0, len(c.Parameters)+len(c.OptionalParameters)+len(c.RefiningParameters))
 	names = append(names, c.Parameters...)
 	names = append(names, c.OptionalParameters...)
-	for _, m := range paramRefPattern.FindAllStringSubmatch(c.Expression, -1) {
-		for _, g := range m[1:] {
-			if g != "" {
-				names = append(names, g)
-			}
-		}
-	}
+	names = append(names, c.RefiningParameters...)
 	return names
 }

@@ -379,7 +379,7 @@ func runSource(cmd *cobra.Command, opts *sourceOptions) error {
 
 	// A param no control reads would be dropped without a word, and the
 	// check it was meant to configure skipped: refuse it instead.
-	if err := checkParamNames(opts.shared.Params, v.Options.Catalog); err != nil {
+	if err := checkParamNames(opts.shared.Params, controls.TrackSource, v.Options.Catalog, opts.Controls); err != nil {
 		return err
 	}
 
