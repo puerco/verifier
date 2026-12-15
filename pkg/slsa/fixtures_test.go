@@ -4,6 +4,7 @@
 package slsa_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -32,6 +33,21 @@ func loadFixture(t *testing.T, name string) attestation.Statement {
 	t.Helper()
 	envs, err := envelope.Parsers.ParseFiles([]string{filepath.Join("testdata", "plain", name)})
 	require.NoError(t, err, "parsing fixture %s", name)
+	require.Len(t, envs, 1)
+	stmt := envs[0].GetStatement()
+	require.NotNil(t, stmt)
+	return stmt
+}
+
+// loadFixtureBuiltAt parses a fixture as if its build had run at ref
+// instead of recorded, the ref the fixture holds.
+func loadFixtureBuiltAt(t *testing.T, name, recorded, ref string) attestation.Statement {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "plain", name))
+	require.NoError(t, err)
+	require.Contains(t, string(data), recorded)
+	envs, err := envelope.Parsers.Parse(bytes.NewReader(bytes.ReplaceAll(data, []byte(recorded), []byte(ref))))
+	require.NoError(t, err)
 	require.Len(t, envs, 1)
 	stmt := envs[0].GetStatement()
 	require.NotNil(t, stmt)
@@ -472,7 +488,7 @@ func mutatedFixture(t *testing.T, name string, mutate func(predicate map[string]
 	mutate(predicate)
 	data, err := json.Marshal(doc)
 	require.NoError(t, err)
-	path := filepath.Join(t.TempDir(), name)
+	path := filepath.Join(t.TempDir(), "statement.intoto.json")
 	require.NoError(t, os.WriteFile(path, data, 0o600))
 
 	envs, err := envelope.Parsers.ParseFiles([]string{path})
@@ -916,6 +932,58 @@ func TestGitHubBuildTypeControls(t *testing.T) {
 				assert.Equal(t, want, cr.Status, "%s: %s", id, cr.Message)
 			}
 		})
+	}
+}
+
+// A full ref names its own kind: a branch ref given as the expected tag,
+// or a tag ref as the expected branch, must fail even when it is the very
+// ref the build ran at (slsa-framework/verifier#58). Both spellings of the
+// right kind keep passing. The branch and the tag share a name, so only
+// the kind tells the builds apart.
+func TestGitHubRefControlsHoldTheRefKind(t *testing.T) {
+	t.Parallel()
+
+	v, err := slsa.New()
+	require.NoError(t, err)
+
+	const (
+		branchRef = "refs/heads/v1.2.3"
+		tagRef    = "refs/tags/v1.2.3"
+	)
+	for _, builder := range []struct {
+		name, fixture, recordedRef string
+	}{
+		{"GitHub attestation", "github-attestation-v1-branch.intoto.json", "refs/heads/publish-to-bcr"},
+		{"attester", "attester-watcher-v1-tag.intoto.json", "refs/tags/v0.1.0-rc.3"},
+	} {
+		for _, tc := range []struct {
+			name, builtRef, control, param, value string
+			want                                  slsa.Status
+		}{
+			{"tag build, bare tag", tagRef, "github-source-tag", "expected_tag", "v1.2.3", slsa.StatusPass},
+			{"tag build, tag ref", tagRef, "github-source-tag", "expected_tag", tagRef, slsa.StatusPass},
+			{"tag build, bare branch", tagRef, "github-source-branch", "expected_branch", "v1.2.3", slsa.StatusFail},
+			{"tag build, its tag ref as the branch", tagRef, "github-source-branch", "expected_branch", tagRef, slsa.StatusFail},
+			{"tag build, versioned tag", tagRef, "github-source-versioned-tag", "expected_versioned_tag", "v1.2", slsa.StatusPass},
+			{"branch build, bare branch", branchRef, "github-source-branch", "expected_branch", "v1.2.3", slsa.StatusPass},
+			{"branch build, branch ref", branchRef, "github-source-branch", "expected_branch", branchRef, slsa.StatusPass},
+			{"branch build, bare tag", branchRef, "github-source-tag", "expected_tag", "v1.2.3", slsa.StatusFail},
+			{"branch build, its branch ref as the tag", branchRef, "github-source-tag", "expected_tag", branchRef, slsa.StatusFail},
+			{"branch build, versioned tag", branchRef, "github-source-versioned-tag", "expected_versioned_tag", "v1.2", slsa.StatusFail},
+		} {
+			t.Run(builder.name+", "+tc.name, func(t *testing.T) {
+				t.Parallel()
+				stmt := loadFixtureBuiltAt(t, builder.fixture, builder.recordedRef, tc.builtRef)
+				res, err := v.Verify(context.Background(), stmt,
+					slsa.WithParam("expected_source", "unused"),
+					slsa.WithParam("trusted_builders", []string{"unused"}),
+					slsa.WithParam(tc.param, tc.value),
+				)
+				require.NoError(t, err)
+				cr := buildTypeResult(t, res, tc.control)
+				assert.Equal(t, tc.want, cr.Status, cr.Message)
+			})
+		}
 	}
 }
 
