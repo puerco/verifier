@@ -15,6 +15,8 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/slsa-framework/verifier/pkg/slsa"
 )
 
 func TestParseSourceLevel(t *testing.T) {
@@ -326,6 +328,28 @@ checks:
 	require.NotErrorIs(t, err, ErrVerifyFailed)
 	assert.Contains(t, err.Error(), `"note"`)
 	assert.Empty(t, out, "no verdict is printed for a refused invocation")
+}
+
+// Branch provenance records no tag, so an expected tag is never compared
+// with it: the run is refused instead of passing (slsa-framework/verifier#62).
+func TestRunSourceRefusesTagOnBranchProvenance(t *testing.T) {
+	t.Parallel()
+	opts := &sourceOptions{
+		shared:          &sharedOptions{},
+		Level:           "1",
+		ExpectedTag:     "v1.2.3",
+		AttestationPath: filepath.Join("..", "..", "pkg", "slsa", "testdata", "plain", "source.intoto.json"),
+	}
+	require.NoError(t, opts.Validate())
+
+	var out bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&out)
+	err := runSource(cmd, opts)
+	require.ErrorIs(t, err, slsa.ErrUnreadParams)
+	require.NotErrorIs(t, err, ErrVerifyFailed)
+	assert.Contains(t, err.Error(), "expected_tag")
+	assert.Empty(t, out.String(), "no verdict is printed for a refused invocation")
 }
 
 // The git digest aliases flag is on unless switched off.

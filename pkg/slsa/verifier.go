@@ -156,6 +156,7 @@ func (v *Verifier) verify(ctx context.Context, statement attestation.Statement, 
 
 	// Layer 5: select and run buildType controls (optional).
 	var buildTypeResults []*ControlResult
+	var buildTypeCtrls []*controls.Control
 	if vopts.RunBuildTypeControls {
 		btCtrls := v.impl.SelectBuildTypeControls(vopts, v.Options.Catalog, statement)
 		// A buildType the catalog knows, with no expectation stated for
@@ -164,6 +165,7 @@ func (v *Verifier) verify(ctx context.Context, statement attestation.Statement, 
 		if err != nil {
 			return nil, err
 		}
+		buildTypeCtrls = run
 		buildTypeResults, err = v.impl.RunControls(ctx, vopts, run, statement)
 		if err != nil {
 			return nil, fmt.Errorf("running buildType controls: %w", err)
@@ -173,12 +175,24 @@ func (v *Verifier) verify(ctx context.Context, statement attestation.Statement, 
 
 	// Layer 6: select and run user controls (optional).
 	var userResults []*ControlResult
+	var userCtrls []*controls.Control
 	if vopts.RunUserControls {
-		userCtrls := v.impl.SelectUserControls(vopts)
+		userCtrls = v.impl.SelectUserControls(vopts)
 		userResults, err = v.impl.RunControls(ctx, vopts, userCtrls, statement)
 		if err != nil {
 			return nil, fmt.Errorf("running user controls: %w", err)
 		}
+	}
+
+	// A param nothing read states an expectation that was never checked:
+	// refuse the run rather than return a verdict that ignores it. The
+	// builder binding reads expected_source on its own.
+	var readElsewhere []string
+	if binding != nil && binding.Status != StatusSkipped {
+		readElsewhere = []string{"expected_source"}
+	}
+	if err := checkParamsRead(vopts, statement, readElsewhere, coreCtrls, buildTypeCtrls, userCtrls); err != nil {
+		return nil, err
 	}
 
 	// Layer 7: compute the final result.

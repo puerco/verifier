@@ -414,6 +414,11 @@ func runSource(cmd *cobra.Command, opts *sourceOptions) error {
 		writef(cmd.OutOrStdout(), "FAIL\n  Identity: %s\n", err)
 		return ErrVerifyFailed
 	}
+	// The invocation is at fault, not the attestation: the message
+	// already names the params, so surface it as is.
+	if errors.Is(err, slsa.ErrUnreadParams) {
+		return err
+	}
 	if err != nil {
 		return fmt.Errorf("running verification: %w", err)
 	}
