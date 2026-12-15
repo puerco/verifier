@@ -4,11 +4,23 @@
 package cmd
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/slsa-framework/verifier/pkg/slsa/controls"
 )
+
+// acceptedParams is the list a checkParamNames error prints after
+// "accepted params: ".
+func acceptedParams(t *testing.T, err error) string {
+	t.Helper()
+	_, list, ok := strings.Cut(err.Error(), "accepted params: ")
+	require.True(t, ok, "error has no accepted list: %v", err)
+	return list
+}
 
 func TestParseParamString(t *testing.T) {
 	t.Parallel()
@@ -115,4 +127,127 @@ func TestParamOptionsValidate(t *testing.T) {
 	require.NoError(t, po.Validate())
 	assert.Equal(t, "bar", po.Params["foo"])
 	assert.Equal(t, []string{"x", "y"}, po.Params["names"])
+}
+
+func TestCheckParamNames(t *testing.T) {
+	t.Parallel()
+
+	cat, err := controls.LoadEmbedded()
+	require.NoError(t, err)
+
+	t.Run("known names pass on their own track", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, checkParamNames(map[string]any{
+			"expected_source":  "git+https://example.com/repo",
+			"expected_branch":  "main",
+			"expected_builder": "https://example.com/builder",
+			"trusted_builders": []string{"https://example.com/builder"},
+		}, controls.TrackBuild, cat, nil))
+		require.NoError(t, checkParamNames(map[string]any{
+			"expected_branch":      "main",
+			"expected_source_repo": "git+https://example.com/repo",
+			"enforced_since":       "2025-01-01T00:00:00Z",
+		}, controls.TrackSource, cat, nil))
+	})
+
+	t.Run("a name from the other track is rejected", func(t *testing.T) {
+		t.Parallel()
+		err := checkParamNames(map[string]any{
+			"enforced_since": "2025-01-01T00:00:00Z",
+		}, controls.TrackBuild, cat, nil)
+		require.ErrorIs(t, err, ErrUnknownParams)
+		assert.Contains(t, err.Error(), `"enforced_since"`)
+		assert.NotContains(t, acceptedParams(t, err), "enforced_since")
+		assert.Contains(t, acceptedParams(t, err), "trusted_builders")
+
+		err = checkParamNames(map[string]any{
+			"expected_builder": "https://example.com/builder",
+			"trusted_builders": []string{"https://example.com/builder"},
+		}, controls.TrackSource, cat, nil)
+		require.ErrorIs(t, err, ErrUnknownParams)
+		assert.Contains(t, err.Error(), `"expected_builder"`)
+		assert.Contains(t, err.Error(), `"trusted_builders"`)
+		list := acceptedParams(t, err)
+		assert.Contains(t, list, "enforced_since")
+		assert.NotContains(t, list, "expected_builder")
+		assert.NotContains(t, list, "trusted_builders")
+	})
+
+	t.Run("no params pass", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, checkParamNames(nil, controls.TrackBuild, cat, nil))
+		require.NoError(t, checkParamNames(nil, controls.TrackBuild, nil, nil))
+	})
+
+	t.Run("a typo is rejected with a suggestion", func(t *testing.T) {
+		t.Parallel()
+		err := checkParamNames(map[string]any{
+			"expected_source":  "git+https://example.com/repo",
+			"expected_branchh": "main",
+		}, controls.TrackBuild, cat, nil)
+		require.ErrorIs(t, err, ErrUnknownParams)
+		assert.Contains(t, err.Error(), `"expected_branchh" (did you mean "expected_branch"?)`)
+		assert.Contains(t, err.Error(), "accepted params:")
+		assert.NotContains(t, err.Error(), `"expected_source"`)
+		// The suggestion list is the build track, not the source track.
+		list := acceptedParams(t, err)
+		assert.NotContains(t, list, "enforced_since")
+		assert.NotContains(t, list, "expected_source_repo")
+		assert.Contains(t, list, "expected_branch")
+	})
+
+	t.Run("an unrelated name gets no suggestion", func(t *testing.T) {
+		t.Parallel()
+		err := checkParamNames(map[string]any{"colour": "blue", "zz": "x"}, controls.TrackBuild, cat, nil)
+		require.ErrorIs(t, err, ErrUnknownParams)
+		assert.Contains(t, err.Error(), `"colour", "zz"; accepted params:`)
+		assert.NotContains(t, err.Error(), "did you mean")
+	})
+
+	t.Run("a user control's param is accepted on its track", func(t *testing.T) {
+		t.Parallel()
+		user := []*controls.Control{
+			{Track: "build", Checks: []controls.Check{{Parameters: []string{"team"}}}},
+			{Track: "source", Checks: []controls.Check{{Parameters: []string{"note"}}}},
+		}
+		require.NoError(t, checkParamNames(map[string]any{
+			"team": "security",
+		}, controls.TrackBuild, cat, user))
+		require.NoError(t, checkParamNames(map[string]any{
+			"note": "hello",
+		}, controls.TrackSource, cat, user))
+
+		// The other track's user control does not make the name known.
+		err := checkParamNames(map[string]any{"note": "hello"}, controls.TrackBuild, cat, user)
+		require.ErrorIs(t, err, ErrUnknownParams)
+		assert.Contains(t, err.Error(), `"note"`)
+		list := acceptedParams(t, err)
+		assert.Contains(t, list, "team")
+		assert.NotContains(t, list, "note")
+
+		err = checkParamNames(map[string]any{"team": "security"}, controls.TrackSource, cat, user)
+		require.ErrorIs(t, err, ErrUnknownParams)
+		assert.Contains(t, err.Error(), `"team"`)
+		list = acceptedParams(t, err)
+		assert.Contains(t, list, "note")
+		assert.NotContains(t, list, "team")
+	})
+}
+
+func TestEditDistance(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		a, b string
+		want int
+	}{
+		{"", "", 0},
+		{"abc", "", 3},
+		{"expected_branch", "expected_branch", 0},
+		{"expected_branchh", "expected_branch", 1},
+		{"expected_brnach", "expected_branch", 2},
+		{"kitten", "sitting", 3},
+	} {
+		assert.Equal(t, tc.want, editDistance(tc.a, tc.b), "%q vs %q", tc.a, tc.b)
+	}
 }

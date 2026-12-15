@@ -250,6 +250,12 @@ func runBuild(cmd *cobra.Command, opts *buildOptions) error {
 		return fmt.Errorf("building verifier: %w", err)
 	}
 
+	// A param no control reads would be dropped without a word, and the
+	// check it was meant to configure skipped: refuse it instead.
+	if err := checkParamNames(opts.shared.Params, controls.TrackBuild, v.Options.Catalog, opts.Controls); err != nil {
+		return err
+	}
+
 	result, err := v.Verify(
 		cmd.Context(),
 		stmt,

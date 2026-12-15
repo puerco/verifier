@@ -279,6 +279,55 @@ func TestRunSourceSubject(t *testing.T) {
 	}
 }
 
+// A param declared only by a control loaded with --controls is a real
+// param of a source run. The same name with no such control is refused.
+func TestRunSourceAcceptsUserControlParam(t *testing.T) {
+	t.Parallel()
+	attestationPath := filepath.Join("..", "..", "pkg", "slsa", "testdata", "plain", "source.intoto.json")
+	controlsPath := filepath.Join(t.TempDir(), "controls.yaml")
+	require.NoError(t, os.WriteFile(controlsPath, []byte(`
+id: note
+title: A note the caller sets
+track: source
+checks:
+  - predicateType: https://github.com/slsa-framework/slsa-source-poc/source-provenance/v1-draft
+    expression: params.note == "hello"
+    parameters:
+      - note
+`), 0o600))
+
+	run := func(t *testing.T, path string) (string, error) {
+		t.Helper()
+		shared := &sharedOptions{}
+		shared.Raw = []string{"note:hello"}
+		opts := &sourceOptions{
+			shared:          shared,
+			Level:           "1",
+			ExpectedRepo:    "https://github.com/example/repo",
+			ExpectedBranch:  "refs/heads/main",
+			AttestationPath: attestationPath,
+		}
+		opts.Path = path
+		require.NoError(t, opts.Validate())
+
+		var out bytes.Buffer
+		cmd := &cobra.Command{}
+		cmd.SetOut(&out)
+		err := runSource(cmd, opts)
+		return out.String(), err
+	}
+
+	out, err := run(t, controlsPath)
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(out, "PASS"), out)
+
+	out, err = run(t, "")
+	require.ErrorIs(t, err, ErrUnknownParams)
+	require.NotErrorIs(t, err, ErrVerifyFailed)
+	assert.Contains(t, err.Error(), `"note"`)
+	assert.Empty(t, out, "no verdict is printed for a refused invocation")
+}
+
 // The git digest aliases flag is on unless switched off.
 func TestSharedOptionsGitDigestAliasesDefaultOn(t *testing.T) {
 	t.Parallel()
