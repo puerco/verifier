@@ -286,9 +286,9 @@ func runBuild(cmd *cobra.Command, opts *buildOptions) error {
 		writef(cmd.OutOrStdout(), "FAIL\n  Identity: %s\n", err)
 		return ErrVerifyFailed
 	}
-	// An incomplete invocation, not a verification outcome: the message
-	// already says what to set, so surface it as is.
-	if errors.Is(err, slsa.ErrBuildTypeParamsUnset) {
+	// The invocation is at fault, not the attestation: the message
+	// already names the params to set or drop, so surface it as is.
+	if errors.Is(err, slsa.ErrBuildTypeParamsUnset) || errors.Is(err, slsa.ErrUnreadParams) {
 		return err
 	}
 	if err != nil {

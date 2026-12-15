@@ -16,6 +16,8 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/slsa-framework/verifier/pkg/slsa"
 )
 
 // buildFixtureFor writes a copy of the v1 build fixture whose subject is
@@ -204,6 +206,32 @@ func TestRunBuildRejectsUnknownParam(t *testing.T) {
 	require.ErrorIs(t, err, ErrUnknownParams)
 	require.NotErrorIs(t, err, ErrVerifyFailed)
 	assert.Contains(t, err.Error(), `did you mean "expected_branch"?`)
+	assert.Empty(t, out.String(), "no verdict is printed for a refused invocation")
+}
+
+// A param the catalog knows but has no check for on this buildType is
+// refused too: nothing would compare it (slsa-framework/verifier#62).
+func TestRunBuildRefusesUnreadParam(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	attestationPath, _ := buildFixtureFor(t, dir, []byte("release build"))
+
+	shared := &sharedOptions{}
+	shared.Raw = []string{
+		"expected_source:git+https://example.com/repo",
+		"trusted_builders:[https://example.com/builder]",
+		"expected_tag:nonexistent-tag",
+	}
+	opts := &buildOptions{shared: shared, AttestationPath: attestationPath}
+	require.NoError(t, opts.Validate())
+
+	var out bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&out)
+	err := runBuild(cmd, opts)
+	require.ErrorIs(t, err, slsa.ErrUnreadParams)
+	require.NotErrorIs(t, err, ErrVerifyFailed)
+	assert.Contains(t, err.Error(), "expected_tag")
 	assert.Empty(t, out.String(), "no verdict is printed for a refused invocation")
 }
 

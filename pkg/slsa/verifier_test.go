@@ -34,6 +34,14 @@ func newPassingFake() *slsafakes.FakeVerifierImplementation {
 	return f
 }
 
+// readingParams makes the fake's core layer a control that reads the named
+// params from the v1-build fixture: Verify refuses params nothing reads.
+func readingParams(f *slsafakes.FakeVerifierImplementation, names ...string) {
+	f.SelectCoreControlsReturns([]*controls.Control{{ID: "reader", Checks: []controls.Check{{
+		PredicateType: "https://slsa.dev/provenance/v1", Parameters: names,
+	}}}})
+}
+
 func TestNewLoadsEmbeddedCatalog(t *testing.T) {
 	t.Parallel()
 
@@ -150,12 +158,13 @@ func TestVerifyParamsForwarded(t *testing.T) {
 	t.Parallel()
 
 	fake := newPassingFake()
+	readingParams(fake, "expected_source", "names")
 	v, err := slsa.New(slsa.WithImplementation(fake))
 	require.NoError(t, err)
 
 	_, err = v.Verify(
 		context.Background(),
-		&fakeStatement{},
+		loadFixture(t, "v1-build.intoto.json"),
 		slsa.WithParam("expected_source", "git+https://example.com/repo"),
 		slsa.WithParam("names", []string{"alice", "bob"}),
 	)
@@ -176,13 +185,14 @@ func TestDefaultVerificationOptionsApplied(t *testing.T) {
 		Params:               map[string]any{"k": "v"},
 	}
 	fake := newPassingFake()
+	readingParams(fake, "k")
 	v, err := slsa.New(
 		slsa.WithImplementation(fake),
 		slsa.WithDefaultVerificationOptions(custom),
 	)
 	require.NoError(t, err)
 
-	_, err = v.Verify(context.Background(), &fakeStatement{})
+	_, err = v.Verify(context.Background(), loadFixture(t, "v1-build.intoto.json"))
 	require.NoError(t, err)
 
 	_, gotOpts, _ := fake.VerifySignaturesArgsForCall(0)
