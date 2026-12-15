@@ -66,13 +66,15 @@ checks:
     buildTypes:
       - https://actions.github.io/buildtypes/workflow/v1
     expression: >-
-      predicate.buildDefinition.externalParameters.?workflow.?ref.orValue("") in ["refs/heads/" + string(params.expected_branch), string(params.expected_branch)]
+      string(predicate.buildDefinition.externalParameters.?workflow.?ref.orValue("")).startsWith("refs/heads/")
+      && predicate.buildDefinition.externalParameters.?workflow.?ref.orValue("") in ["refs/heads/" + string(params.expected_branch), string(params.expected_branch)]
     optionalParameters:
       - expected_branch
   - predicateType: https://slsa.dev/provenance/v1
     buildTypes:
       - https://slsa.dev/buildtypes/watcher/v1
     expression: >-
-      predicate.buildDefinition.externalParameters.?ref.orValue("") in ["refs/heads/" + string(params.expected_branch), string(params.expected_branch)]
+      string(predicate.buildDefinition.externalParameters.?ref.orValue("")).startsWith("refs/heads/")
+      && predicate.buildDefinition.externalParameters.?ref.orValue("") in ["refs/heads/" + string(params.expected_branch), string(params.expected_branch)]
     optionalParameters:
       - expected_branch

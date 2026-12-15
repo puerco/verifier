@@ -49,13 +49,15 @@ checks:
     buildTypes:
       - https://actions.github.io/buildtypes/workflow/v1
     expression: >-
-      predicate.buildDefinition.externalParameters.?workflow.?ref.orValue("") in ["refs/tags/" + string(params.expected_tag), string(params.expected_tag)]
+      string(predicate.buildDefinition.externalParameters.?workflow.?ref.orValue("")).startsWith("refs/tags/")
+      && predicate.buildDefinition.externalParameters.?workflow.?ref.orValue("") in ["refs/tags/" + string(params.expected_tag), string(params.expected_tag)]
     optionalParameters:
       - expected_tag
   - predicateType: https://slsa.dev/provenance/v1
     buildTypes:
       - https://slsa.dev/buildtypes/watcher/v1
     expression: >-
-      predicate.buildDefinition.externalParameters.?ref.orValue("") in ["refs/tags/" + string(params.expected_tag), string(params.expected_tag)]
+      string(predicate.buildDefinition.externalParameters.?ref.orValue("")).startsWith("refs/tags/")
+      && predicate.buildDefinition.externalParameters.?ref.orValue("") in ["refs/tags/" + string(params.expected_tag), string(params.expected_tag)]
     optionalParameters:
       - expected_tag
