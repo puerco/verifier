@@ -912,6 +912,31 @@ func TestGitHubBuildTypeControls(t *testing.T) {
 			params:  map[string]any{"expected_branch": "main"},
 			want:    map[string]slsa.Status{"source-branch": slsa.StatusFail},
 		},
+		// --- v1 SLSA build attester watching a Cloud Build, tag build ---
+		{
+			name:    "attester on Cloud Build, exact tag",
+			fixture: "attester-watcher-gcb-v1-tag.intoto.json",
+			params:  map[string]any{"expected_tag": "v1.2.3"},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusPass},
+		},
+		{
+			name:    "attester on Cloud Build, other tag",
+			fixture: "attester-watcher-gcb-v1-tag.intoto.json",
+			params:  map[string]any{"expected_tag": "v1.2.4"},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusFail},
+		},
+		{
+			name:    "attester on Cloud Build, versioned tag",
+			fixture: "attester-watcher-gcb-v1-tag.intoto.json",
+			params:  map[string]any{"expected_versioned_tag": "v1.2"},
+			want:    map[string]slsa.Status{"source-versioned-tag": slsa.StatusPass},
+		},
+		{
+			name:    "attester on Cloud Build, tag build cannot meet a branch expectation",
+			fixture: "attester-watcher-gcb-v1-tag.intoto.json",
+			params:  map[string]any{"expected_branch": "main"},
+			want:    map[string]slsa.Status{"source-branch": slsa.StatusFail},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -955,6 +980,7 @@ func TestGitHubRefControlsHoldTheRefKind(t *testing.T) {
 	}{
 		{"GitHub attestation", "github-attestation-v1-branch.intoto.json", "refs/heads/publish-to-bcr"},
 		{"attester", "attester-watcher-v1-tag.intoto.json", "refs/tags/v0.1.0-rc.3"},
+		{"attester on Cloud Build", "attester-watcher-gcb-v1-tag.intoto.json", "refs/tags/v1.2.3"},
 	} {
 		for _, tc := range []struct {
 			name, builtRef, control, param, value string
@@ -1010,6 +1036,73 @@ func TestGitHubBuildTypeControlsRequireAnExpectation(t *testing.T) {
 	}
 }
 
+// TestCloudBuildSubstitutions checks gcb-substitutions against what the
+// attester recorded of a Cloud Build: every expected entry must be there
+// with that value, the ones not named are not looked at, and a build
+// recorded with no substitutions meets no expectation.
+func TestCloudBuildSubstitutions(t *testing.T) {
+	t.Parallel()
+
+	v, err := slsa.New()
+	require.NoError(t, err)
+
+	const fixture = "attester-watcher-gcb-v1-tag.intoto.json"
+	recorded := loadFixture(t, fixture)
+	none := mutatedFixture(t, fixture, func(predicate map[string]any) {
+		def, ok := predicate["buildDefinition"].(map[string]any)
+		require.True(t, ok)
+		ext, ok := def["externalParameters"].(map[string]any)
+		require.True(t, ok)
+		delete(ext, "substitutions")
+	})
+
+	for _, tc := range []struct {
+		name     string
+		stmt     attestation.Statement
+		expected []string
+		want     slsa.Status
+	}{
+		{"one substitution", recorded, []string{"_REGION=us-central1"}, slsa.StatusPass},
+		{"several", recorded, []string{"_REGION=us-central1", "_SERVICE_NAME=widgets", "_DEV_PROJECT=example-builds"}, slsa.StatusPass},
+		{"a value holding the separator's neighbours", recorded, []string{"_REGISTRY=us-central1-docker.pkg.dev/example-artifacts/images"}, slsa.StatusPass},
+		{"another value", recorded, []string{"_REGION=europe-west1"}, slsa.StatusFail},
+		{"one right, one wrong", recorded, []string{"_REGION=us-central1", "_SERVICE_NAME=gadgets"}, slsa.StatusFail},
+		{"a substitution the build did not have", recorded, []string{"_PROD_PROJECT=example-prod"}, slsa.StatusFail},
+		{"a name alone", recorded, []string{"_REGION"}, slsa.StatusFail},
+		{"none recorded", none, []string{"_REGION=us-central1"}, slsa.StatusFail},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			res, err := v.Verify(context.Background(), tc.stmt,
+				slsa.WithParam("expected_source", "unused"),
+				slsa.WithParam("trusted_builders", []string{"unused"}),
+				slsa.WithParam("expected_substitutions", tc.expected),
+			)
+			require.NoError(t, err)
+			cr := buildTypeResult(t, res, "gcb-substitutions")
+			assert.Equal(t, tc.want, cr.Status, cr.Message)
+		})
+	}
+
+	// Verified with no expectation stated, it is refused, naming every
+	// one the catalog can check for a Cloud Build.
+	_, err = v.Verify(context.Background(), recorded,
+		slsa.WithParam("expected_source", "unused"), slsa.WithParam("trusted_builders", []string{"unused"}))
+	require.ErrorIs(t, err, slsa.ErrBuildTypeParamsUnset)
+	for _, p := range []string{"expected_branch", "expected_tag", "expected_versioned_tag", "expected_substitutions"} {
+		assert.Contains(t, err.Error(), p)
+	}
+	assert.NotContains(t, err.Error(), "expected_workflow_inputs")
+
+	// Substitutions are a Cloud Build's: on a GitHub build the expectation
+	// is read by nothing, and the run says so instead of passing.
+	_, err = v.Verify(context.Background(), loadFixture(t, "attester-watcher-v1-tag.intoto.json"),
+		slsa.WithParam("expected_source", "unused"), slsa.WithParam("trusted_builders", []string{"unused"}),
+		slsa.WithParam("expected_tag", "v0.1.0-rc.3"), slsa.WithParam("expected_substitutions", []string{"_REGION=us-central1"}))
+	require.ErrorIs(t, err, slsa.ErrUnreadParams)
+	assert.Contains(t, err.Error(), "expected_substitutions")
+}
+
 // coreResult returns the core-layer result for control id.
 func coreResult(t *testing.T, res *slsa.Result, id string) *slsa.ControlResult {
 	t.Helper()
@@ -1052,6 +1145,8 @@ func TestSourceRepoMatchAcrossGenerators(t *testing.T) {
 		{name: "v0.2 go builder", fixture: "gha-go-v02-branch.intoto.json", expected: "github.com/slsa-framework/example-package", want: slsa.StatusPass},
 		{name: "v0.2 go builder, other repository", fixture: "gha-go-v02-branch.intoto.json", expected: "github.com/slsa-framework/example-package-fork", want: slsa.StatusFail},
 		{name: "v1 externalParameters.source", fixture: "v1-build.intoto.json", expected: "example.com/repo", want: slsa.StatusPass},
+		{name: "attester on Cloud Build", fixture: "attester-watcher-gcb-v1-tag.intoto.json", expected: "github.com/example/widgets", want: slsa.StatusPass},
+		{name: "attester on Cloud Build, other repository", fixture: "attester-watcher-gcb-v1-tag.intoto.json", expected: "github.com/example/gadgets", want: slsa.StatusFail},
 		{name: "tejolote release provenance", fixture: "tejolote-v1-tag.intoto.json", expected: "github.com/carabiner-dev/bnd", want: slsa.StatusPass},
 		{name: "v0.2 configSource wins over materials", fixture: "v02-build.intoto.json", expected: "example.com/dep", want: slsa.StatusFail},
 		{name: "v0.1 materials", fixture: "v01-build.intoto.json", expected: "example.com/repo", want: slsa.StatusPass},

@@ -84,6 +84,7 @@ func TestEmbeddedCatalogParamNames(t *testing.T) {
 		"expected_branch",
 		"expected_builder",
 		"expected_source",
+		"expected_substitutions",
 		"expected_tag",
 		"expected_versioned_tag",
 		"expected_workflow_inputs",

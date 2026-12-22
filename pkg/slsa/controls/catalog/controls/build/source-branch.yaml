@@ -9,8 +9,8 @@
 # for v0.2 provenance, buildDefinition.internalParameters.GITHUB_* for v1
 # provenance, buildDefinition.externalParameters.workflow.ref for GitHub
 # attestations and buildDefinition.externalParameters.ref for the SLSA
-# build attester (watcher) — and compare it with the caller's
-# expectations, given as --param.
+# build attester (watcher), on GitHub Actions and on Google Cloud Build
+# alike — and compare it with the caller's expectations, given as --param.
 # Fields a builder may omit are read with CEL optionals (a.?b.orValue),
 # so a missing field reads as empty instead of erroring.
 # Each expectation is optional: a control whose parameter is not set is
@@ -74,6 +74,7 @@ checks:
   - predicateType: https://slsa.dev/provenance/v1
     buildTypes:
       - https://slsa.dev/buildtypes/watcher/v1
+      - https://slsa.dev/buildtypes/watcher-gcb/v1
     expression: >-
       string(predicate.buildDefinition.externalParameters.?ref.orValue("")).startsWith("refs/heads/")
       && predicate.buildDefinition.externalParameters.?ref.orValue("") in ["refs/heads/" + string(params.expected_branch), string(params.expected_branch)]

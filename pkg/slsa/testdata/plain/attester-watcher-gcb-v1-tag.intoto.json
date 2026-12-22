@@ -1,0 +1,60 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "name": "us-central1-docker.pkg.dev/example-artifacts/images/widgets",
+      "digest": {
+        "sha256": "3f6b1c0a9d2e4f58a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4"
+      }
+    }
+  ],
+  "predicateType": "https://slsa.dev/provenance/v1",
+  "predicate": {
+    "buildDefinition": {
+      "buildType": "https://slsa.dev/buildtypes/watcher-gcb/v1",
+      "externalParameters": {
+        "ref": "refs/tags/v1.2.3",
+        "repository": "https://github.com/example/widgets",
+        "substitutions": {
+          "_DEV_PROJECT": "example-builds",
+          "_IMAGE_NAME": "widgets",
+          "_REGION": "us-central1",
+          "_REGISTRY": "us-central1-docker.pkg.dev/example-artifacts/images",
+          "_SERVICE_NAME": "widgets"
+        },
+        "trigger": {
+          "id": "0d1f6c1e-5b0e-4f7a-9c3d-2a6b8e4f1a70",
+          "name": "release-widgets"
+        }
+      },
+      "internalParameters": {
+        "location": "us-central1",
+        "project": "example-builds",
+        "serviceAccount": "projects/example-builds/serviceAccounts/builder-widgets@example-builds.iam.gserviceaccount.com",
+        "steps": [
+          {
+            "id": "build",
+            "image": "us-central1-docker.pkg.dev/example-artifacts/images/go-builder:latest"
+          }
+        ]
+      },
+      "resolvedDependencies": [
+        {
+          "digest": {
+            "gitCommit": "4a7c9e1b3d5f70826a4c6e8091b3d5f7a9c1e3b5"
+          },
+          "uri": "git+https://github.com/example/widgets@refs/tags/v1.2.3"
+        }
+      ]
+    },
+    "runDetails": {
+      "builder": {
+        "id": "https://cloudbuild.googleapis.com/v1/projects/example-builds/locations/us-central1/triggers/0d1f6c1e-5b0e-4f7a-9c3d-2a6b8e4f1a70"
+      },
+      "metadata": {
+        "invocationId": "https://cloudbuild.googleapis.com/v1/projects/example-builds/locations/us-central1/builds/7b9a2e54-3c1d-4e8f-a6b0-5d2c9f1e8a43",
+        "startedOn": "2026-12-22T00:49:29.871517894Z"
+      }
+    }
+  }
+}
