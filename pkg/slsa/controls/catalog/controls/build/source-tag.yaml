@@ -1,15 +1,16 @@
 # SPDX-FileCopyrightText: Copyright 2026 The SLSA Authors
 # SPDX-License-Identifier: Apache-2.0
 #
-# BuildType controls for provenance produced on GitHub Actions by the
+# BuildType controls for the ref a build was triggered from, read where
+# each builder records it. Today: provenance produced on GitHub Actions by the
 # slsa-github-generator family (v0.2 and v1 forms), by GitHub's own
 # artifact attestations and by the SLSA build attester. They read the
 # triggering event the builder recorded — invocation.environment.github_*
 # for v0.2 provenance, buildDefinition.internalParameters.GITHUB_* for v1
 # provenance, buildDefinition.externalParameters.workflow.ref for GitHub
 # attestations and buildDefinition.externalParameters.ref for the SLSA
-# build attester (watcher) — and compare it with the caller's
-# expectations, given as --param.
+# build attester (watcher), on GitHub Actions and on Google Cloud Build
+# alike — and compare it with the caller's expectations, given as --param.
 # Fields a builder may omit are read with CEL optionals (a.?b.orValue),
 # so a missing field reads as empty instead of erroring.
 # Each expectation is optional: a control whose parameter is not set is
@@ -17,7 +18,7 @@
 # builder the catalog knows is never verified with no expectation stated.
 ---
 track: build
-id: github-source-tag
+id: source-tag
 title: Built From Expected Tag
 description: |
   Asserts the build was triggered by the expected tag, given as
@@ -56,6 +57,7 @@ checks:
   - predicateType: https://slsa.dev/provenance/v1
     buildTypes:
       - https://slsa.dev/buildtypes/watcher/v1
+      - https://slsa.dev/buildtypes/watcher-gcb/v1
     expression: >-
       string(predicate.buildDefinition.externalParameters.?ref.orValue("")).startsWith("refs/tags/")
       && predicate.buildDefinition.externalParameters.?ref.orValue("") in ["refs/tags/" + string(params.expected_tag), string(params.expected_tag)]

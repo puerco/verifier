@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright 2026 The SLSA Authors
+# SPDX-License-Identifier: Apache-2.0
+#
+# BuildType control for provenance the SLSA build attester makes of a
+# Google Cloud Build (watcher-gcb). A trigger's substitutions are the
+# build's inputs: the values its configuration is rendered with (which
+# project it deploys to, which registry it pushes to). The attester
+# records the ones the build ran with in
+# buildDefinition.externalParameters.substitutions; this control compares
+# them with the caller's expectation, given as --param.
+# The expectation is optional: without it the control is skipped. A
+# build recorded with no substitutions cannot meet one.
+---
+track: build
+id: gcb-substitutions
+title: Built With Expected Substitutions
+description: |
+  Asserts the Cloud Build ran with every expected substitution, given as
+  expected_substitutions, a list of name=value entries
+  (--param 'expected_substitutions:[_REGION=us-central1,
+  _SERVICE_NAME=widgets]'). Every entry must be present with that value;
+  substitutions the expectation does not name are not looked at.
+checks:
+  - predicateType: https://slsa.dev/provenance/v1
+    buildTypes:
+      - https://slsa.dev/buildtypes/watcher-gcb/v1
+    expression: >-
+      predicate.buildDefinition.externalParameters.?substitutions
+        .optMap(subs, params.expected_substitutions.all(kv,
+          subs.exists(k, k + "=" + string(subs[k]) == kv)))
+        .orValue(false)
+    optionalParameters:
+      - expected_substitutions

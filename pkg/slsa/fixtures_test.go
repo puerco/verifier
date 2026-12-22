@@ -743,99 +743,99 @@ func TestGitHubBuildTypeControls(t *testing.T) {
 			name:    "branch build, expected branch bare",
 			fixture: "gha-go-v02-branch.intoto.json",
 			params:  map[string]any{"expected_branch": "main"},
-			want:    map[string]slsa.Status{"github-source-branch": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-branch": slsa.StatusPass},
 		},
 		{
 			name:    "branch build, expected branch as ref",
 			fixture: "gha-go-v02-branch.intoto.json",
 			params:  map[string]any{"expected_branch": "refs/heads/main"},
-			want:    map[string]slsa.Status{"github-source-branch": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-branch": slsa.StatusPass},
 		},
 		{
 			name:    "branch build, other branch",
 			fixture: "gha-go-v02-branch.intoto.json",
 			params:  map[string]any{"expected_branch": "release"},
-			want:    map[string]slsa.Status{"github-source-branch": slsa.StatusFail},
+			want:    map[string]slsa.Status{"source-branch": slsa.StatusFail},
 		},
 		{
 			name:    "branch build cannot meet a tag expectation",
 			fixture: "gha-go-v02-branch.intoto.json",
 			params:  map[string]any{"expected_tag": "v1.0.0", "expected_versioned_tag": "v1"},
-			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusFail, "github-source-versioned-tag": slsa.StatusFail},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusFail, "source-versioned-tag": slsa.StatusFail},
 		},
 		{
 			name:    "unset expectations are skipped once one is set",
 			fixture: "gha-go-v02-branch.intoto.json",
 			params:  map[string]any{"expected_branch": "main"},
-			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusSkipped, "github-source-versioned-tag": slsa.StatusSkipped, "github-workflow-inputs": slsa.StatusSkipped},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusSkipped, "source-versioned-tag": slsa.StatusSkipped, "github-workflow-inputs": slsa.StatusSkipped},
 		},
 		// --- v0.2 generic generator, tag push, no base_ref anywhere ---
 		{
 			name:    "tag build, exact tag",
 			fixture: "gha-generic-v02-tag.intoto.json",
 			params:  map[string]any{"expected_tag": "v1.5.0"},
-			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusPass},
 		},
 		{
 			name:    "tag build, exact tag as ref",
 			fixture: "gha-generic-v02-tag.intoto.json",
 			params:  map[string]any{"expected_tag": "refs/tags/v1.5.0"},
-			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusPass},
 		},
 		{
 			name:    "tag build, other tag",
 			fixture: "gha-generic-v02-tag.intoto.json",
 			params:  map[string]any{"expected_tag": "v1.5.1"},
-			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusFail},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusFail},
 		},
 		{
 			name:    "tag build, versioned tag major",
 			fixture: "gha-generic-v02-tag.intoto.json",
 			params:  map[string]any{"expected_versioned_tag": "v1"},
-			want:    map[string]slsa.Status{"github-source-versioned-tag": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-versioned-tag": slsa.StatusPass},
 		},
 		{
 			name:    "tag build, versioned tag minor",
 			fixture: "gha-generic-v02-tag.intoto.json",
 			params:  map[string]any{"expected_versioned_tag": "v1.5"},
-			want:    map[string]slsa.Status{"github-source-versioned-tag": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-versioned-tag": slsa.StatusPass},
 		},
 		{
 			name:    "tag build, versioned tag other minor",
 			fixture: "gha-generic-v02-tag.intoto.json",
 			params:  map[string]any{"expected_versioned_tag": "v1.6"},
-			want:    map[string]slsa.Status{"github-source-versioned-tag": slsa.StatusFail},
+			want:    map[string]slsa.Status{"source-versioned-tag": slsa.StatusFail},
 		},
 		{
 			name:    "tag build without a recorded branch cannot meet a branch expectation",
 			fixture: "gha-generic-v02-tag.intoto.json",
 			params:  map[string]any{"expected_branch": "main"},
-			want:    map[string]slsa.Status{"github-source-branch": slsa.StatusFail},
+			want:    map[string]slsa.Status{"source-branch": slsa.StatusFail},
 		},
 		// --- v1 BYOB delegator, tag push whose event payload names the branch ---
 		{
 			name:    "v1 tag build, exact tag",
 			fixture: "gha-delegator-v1-tag.intoto.json",
 			params:  map[string]any{"expected_tag": "v13.0.30"},
-			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusPass},
 		},
 		{
 			name:    "v1 tag build, versioned tag",
 			fixture: "gha-delegator-v1-tag.intoto.json",
 			params:  map[string]any{"expected_versioned_tag": "v13"},
-			want:    map[string]slsa.Status{"github-source-versioned-tag": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-versioned-tag": slsa.StatusPass},
 		},
 		{
 			name:    "v1 tag build, branch from the push event's base_ref",
 			fixture: "gha-delegator-v1-tag.intoto.json",
 			params:  map[string]any{"expected_branch": "main"},
-			want:    map[string]slsa.Status{"github-source-branch": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-branch": slsa.StatusPass},
 		},
 		{
 			name:    "v1 tag build, other branch",
 			fixture: "gha-delegator-v1-tag.intoto.json",
 			params:  map[string]any{"expected_branch": "develop"},
-			want:    map[string]slsa.Status{"github-source-branch": slsa.StatusFail},
+			want:    map[string]slsa.Status{"source-branch": slsa.StatusFail},
 		},
 		// --- v0.2 generic generator, workflow_dispatch with inputs ---
 		{
@@ -867,50 +867,75 @@ func TestGitHubBuildTypeControls(t *testing.T) {
 			name:    "github attestation, branch",
 			fixture: "github-attestation-v1-branch.intoto.json",
 			params:  map[string]any{"expected_branch": "publish-to-bcr"},
-			want:    map[string]slsa.Status{"github-source-branch": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-branch": slsa.StatusPass},
 		},
 		{
 			name:    "github attestation, tag expectation on a branch build",
 			fixture: "github-attestation-v1-branch.intoto.json",
 			params:  map[string]any{"expected_tag": "v1"},
-			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusFail},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusFail},
 		},
 		// --- v1 SLSA build attester (watcher), tag push ---
 		{
 			name:    "attester, exact tag",
 			fixture: "attester-watcher-v1-tag.intoto.json",
 			params:  map[string]any{"expected_tag": "v0.1.0-rc.3"},
-			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusPass},
 		},
 		{
 			name:    "attester, exact tag as ref",
 			fixture: "attester-watcher-v1-tag.intoto.json",
 			params:  map[string]any{"expected_tag": "refs/tags/v0.1.0-rc.3"},
-			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusPass},
 		},
 		{
 			name:    "attester, other tag",
 			fixture: "attester-watcher-v1-tag.intoto.json",
 			params:  map[string]any{"expected_tag": "nonexistent-tag"},
-			want:    map[string]slsa.Status{"github-source-tag": slsa.StatusFail},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusFail},
 		},
 		{
 			name:    "attester, versioned tag",
 			fixture: "attester-watcher-v1-tag.intoto.json",
 			params:  map[string]any{"expected_versioned_tag": "v0.1"},
-			want:    map[string]slsa.Status{"github-source-versioned-tag": slsa.StatusPass},
+			want:    map[string]slsa.Status{"source-versioned-tag": slsa.StatusPass},
 		},
 		{
 			name:    "attester, other versioned tag",
 			fixture: "attester-watcher-v1-tag.intoto.json",
 			params:  map[string]any{"expected_versioned_tag": "v1"},
-			want:    map[string]slsa.Status{"github-source-versioned-tag": slsa.StatusFail},
+			want:    map[string]slsa.Status{"source-versioned-tag": slsa.StatusFail},
 		},
 		{
 			name:    "attester, tag build cannot meet a branch expectation",
 			fixture: "attester-watcher-v1-tag.intoto.json",
 			params:  map[string]any{"expected_branch": "main"},
-			want:    map[string]slsa.Status{"github-source-branch": slsa.StatusFail},
+			want:    map[string]slsa.Status{"source-branch": slsa.StatusFail},
+		},
+		// --- v1 SLSA build attester watching a Cloud Build, tag build ---
+		{
+			name:    "attester on Cloud Build, exact tag",
+			fixture: "attester-watcher-gcb-v1-tag.intoto.json",
+			params:  map[string]any{"expected_tag": "v1.2.3"},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusPass},
+		},
+		{
+			name:    "attester on Cloud Build, other tag",
+			fixture: "attester-watcher-gcb-v1-tag.intoto.json",
+			params:  map[string]any{"expected_tag": "v1.2.4"},
+			want:    map[string]slsa.Status{"source-tag": slsa.StatusFail},
+		},
+		{
+			name:    "attester on Cloud Build, versioned tag",
+			fixture: "attester-watcher-gcb-v1-tag.intoto.json",
+			params:  map[string]any{"expected_versioned_tag": "v1.2"},
+			want:    map[string]slsa.Status{"source-versioned-tag": slsa.StatusPass},
+		},
+		{
+			name:    "attester on Cloud Build, tag build cannot meet a branch expectation",
+			fixture: "attester-watcher-gcb-v1-tag.intoto.json",
+			params:  map[string]any{"expected_branch": "main"},
+			want:    map[string]slsa.Status{"source-branch": slsa.StatusFail},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -955,21 +980,22 @@ func TestGitHubRefControlsHoldTheRefKind(t *testing.T) {
 	}{
 		{"GitHub attestation", "github-attestation-v1-branch.intoto.json", "refs/heads/publish-to-bcr"},
 		{"attester", "attester-watcher-v1-tag.intoto.json", "refs/tags/v0.1.0-rc.3"},
+		{"attester on Cloud Build", "attester-watcher-gcb-v1-tag.intoto.json", "refs/tags/v1.2.3"},
 	} {
 		for _, tc := range []struct {
 			name, builtRef, control, param, value string
 			want                                  slsa.Status
 		}{
-			{"tag build, bare tag", tagRef, "github-source-tag", "expected_tag", "v1.2.3", slsa.StatusPass},
-			{"tag build, tag ref", tagRef, "github-source-tag", "expected_tag", tagRef, slsa.StatusPass},
-			{"tag build, bare branch", tagRef, "github-source-branch", "expected_branch", "v1.2.3", slsa.StatusFail},
-			{"tag build, its tag ref as the branch", tagRef, "github-source-branch", "expected_branch", tagRef, slsa.StatusFail},
-			{"tag build, versioned tag", tagRef, "github-source-versioned-tag", "expected_versioned_tag", "v1.2", slsa.StatusPass},
-			{"branch build, bare branch", branchRef, "github-source-branch", "expected_branch", "v1.2.3", slsa.StatusPass},
-			{"branch build, branch ref", branchRef, "github-source-branch", "expected_branch", branchRef, slsa.StatusPass},
-			{"branch build, bare tag", branchRef, "github-source-tag", "expected_tag", "v1.2.3", slsa.StatusFail},
-			{"branch build, its branch ref as the tag", branchRef, "github-source-tag", "expected_tag", branchRef, slsa.StatusFail},
-			{"branch build, versioned tag", branchRef, "github-source-versioned-tag", "expected_versioned_tag", "v1.2", slsa.StatusFail},
+			{"tag build, bare tag", tagRef, "source-tag", "expected_tag", "v1.2.3", slsa.StatusPass},
+			{"tag build, tag ref", tagRef, "source-tag", "expected_tag", tagRef, slsa.StatusPass},
+			{"tag build, bare branch", tagRef, "source-branch", "expected_branch", "v1.2.3", slsa.StatusFail},
+			{"tag build, its tag ref as the branch", tagRef, "source-branch", "expected_branch", tagRef, slsa.StatusFail},
+			{"tag build, versioned tag", tagRef, "source-versioned-tag", "expected_versioned_tag", "v1.2", slsa.StatusPass},
+			{"branch build, bare branch", branchRef, "source-branch", "expected_branch", "v1.2.3", slsa.StatusPass},
+			{"branch build, branch ref", branchRef, "source-branch", "expected_branch", branchRef, slsa.StatusPass},
+			{"branch build, bare tag", branchRef, "source-tag", "expected_tag", "v1.2.3", slsa.StatusFail},
+			{"branch build, its branch ref as the tag", branchRef, "source-tag", "expected_tag", branchRef, slsa.StatusFail},
+			{"branch build, versioned tag", branchRef, "source-versioned-tag", "expected_versioned_tag", "v1.2", slsa.StatusFail},
 		} {
 			t.Run(builder.name+", "+tc.name, func(t *testing.T) {
 				t.Parallel()
@@ -1008,6 +1034,73 @@ func TestGitHubBuildTypeControlsRequireAnExpectation(t *testing.T) {
 	for _, p := range []string{"expected_branch", "expected_tag", "expected_versioned_tag"} {
 		assert.Contains(t, err.Error(), p)
 	}
+}
+
+// TestCloudBuildSubstitutions checks gcb-substitutions against what the
+// attester recorded of a Cloud Build: every expected entry must be there
+// with that value, the ones not named are not looked at, and a build
+// recorded with no substitutions meets no expectation.
+func TestCloudBuildSubstitutions(t *testing.T) {
+	t.Parallel()
+
+	v, err := slsa.New()
+	require.NoError(t, err)
+
+	const fixture = "attester-watcher-gcb-v1-tag.intoto.json"
+	recorded := loadFixture(t, fixture)
+	none := mutatedFixture(t, fixture, func(predicate map[string]any) {
+		def, ok := predicate["buildDefinition"].(map[string]any)
+		require.True(t, ok)
+		ext, ok := def["externalParameters"].(map[string]any)
+		require.True(t, ok)
+		delete(ext, "substitutions")
+	})
+
+	for _, tc := range []struct {
+		name     string
+		stmt     attestation.Statement
+		expected []string
+		want     slsa.Status
+	}{
+		{"one substitution", recorded, []string{"_REGION=us-central1"}, slsa.StatusPass},
+		{"several", recorded, []string{"_REGION=us-central1", "_SERVICE_NAME=widgets", "_DEV_PROJECT=example-builds"}, slsa.StatusPass},
+		{"a value holding the separator's neighbours", recorded, []string{"_REGISTRY=us-central1-docker.pkg.dev/example-artifacts/images"}, slsa.StatusPass},
+		{"another value", recorded, []string{"_REGION=europe-west1"}, slsa.StatusFail},
+		{"one right, one wrong", recorded, []string{"_REGION=us-central1", "_SERVICE_NAME=gadgets"}, slsa.StatusFail},
+		{"a substitution the build did not have", recorded, []string{"_PROD_PROJECT=example-prod"}, slsa.StatusFail},
+		{"a name alone", recorded, []string{"_REGION"}, slsa.StatusFail},
+		{"none recorded", none, []string{"_REGION=us-central1"}, slsa.StatusFail},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			res, err := v.Verify(context.Background(), tc.stmt,
+				slsa.WithParam("expected_source", "unused"),
+				slsa.WithParam("trusted_builders", []string{"unused"}),
+				slsa.WithParam("expected_substitutions", tc.expected),
+			)
+			require.NoError(t, err)
+			cr := buildTypeResult(t, res, "gcb-substitutions")
+			assert.Equal(t, tc.want, cr.Status, cr.Message)
+		})
+	}
+
+	// Verified with no expectation stated, it is refused, naming every
+	// one the catalog can check for a Cloud Build.
+	_, err = v.Verify(context.Background(), recorded,
+		slsa.WithParam("expected_source", "unused"), slsa.WithParam("trusted_builders", []string{"unused"}))
+	require.ErrorIs(t, err, slsa.ErrBuildTypeParamsUnset)
+	for _, p := range []string{"expected_branch", "expected_tag", "expected_versioned_tag", "expected_substitutions"} {
+		assert.Contains(t, err.Error(), p)
+	}
+	assert.NotContains(t, err.Error(), "expected_workflow_inputs")
+
+	// Substitutions are a Cloud Build's: on a GitHub build the expectation
+	// is read by nothing, and the run says so instead of passing.
+	_, err = v.Verify(context.Background(), loadFixture(t, "attester-watcher-v1-tag.intoto.json"),
+		slsa.WithParam("expected_source", "unused"), slsa.WithParam("trusted_builders", []string{"unused"}),
+		slsa.WithParam("expected_tag", "v0.1.0-rc.3"), slsa.WithParam("expected_substitutions", []string{"_REGION=us-central1"}))
+	require.ErrorIs(t, err, slsa.ErrUnreadParams)
+	assert.Contains(t, err.Error(), "expected_substitutions")
 }
 
 // coreResult returns the core-layer result for control id.
@@ -1052,6 +1145,8 @@ func TestSourceRepoMatchAcrossGenerators(t *testing.T) {
 		{name: "v0.2 go builder", fixture: "gha-go-v02-branch.intoto.json", expected: "github.com/slsa-framework/example-package", want: slsa.StatusPass},
 		{name: "v0.2 go builder, other repository", fixture: "gha-go-v02-branch.intoto.json", expected: "github.com/slsa-framework/example-package-fork", want: slsa.StatusFail},
 		{name: "v1 externalParameters.source", fixture: "v1-build.intoto.json", expected: "example.com/repo", want: slsa.StatusPass},
+		{name: "attester on Cloud Build", fixture: "attester-watcher-gcb-v1-tag.intoto.json", expected: "github.com/example/widgets", want: slsa.StatusPass},
+		{name: "attester on Cloud Build, other repository", fixture: "attester-watcher-gcb-v1-tag.intoto.json", expected: "github.com/example/gadgets", want: slsa.StatusFail},
 		{name: "tejolote release provenance", fixture: "tejolote-v1-tag.intoto.json", expected: "github.com/carabiner-dev/bnd", want: slsa.StatusPass},
 		{name: "v0.2 configSource wins over materials", fixture: "v02-build.intoto.json", expected: "example.com/dep", want: slsa.StatusFail},
 		{name: "v0.1 materials", fixture: "v01-build.intoto.json", expected: "example.com/repo", want: slsa.StatusPass},
