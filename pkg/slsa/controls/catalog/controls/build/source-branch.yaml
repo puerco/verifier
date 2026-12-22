@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: Copyright 2026 The SLSA Authors
 # SPDX-License-Identifier: Apache-2.0
 #
-# BuildType controls for provenance produced on GitHub Actions by the
+# BuildType controls for the ref a build was triggered from, read where
+# each builder records it. Today: provenance produced on GitHub Actions by the
 # slsa-github-generator family (v0.2 and v1 forms), by GitHub's own
 # artifact attestations and by the SLSA build attester. They read the
 # triggering event the builder recorded — invocation.environment.github_*
@@ -17,7 +18,7 @@
 # builder the catalog knows is never verified with no expectation stated.
 ---
 track: build
-id: github-source-branch
+id: source-branch
 title: Built From Expected Branch
 description: |
   Asserts the build was triggered from the expected branch, given as
